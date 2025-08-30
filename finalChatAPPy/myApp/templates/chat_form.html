@@ -1,0 +1,24 @@
+<!-- chat_form.html -->
+<form method="POST" action="{{ url_for('chat', username=chat_with) }}"
+      enctype="multipart/form-data"
+      class="mt-3 d-flex gap-2 align-items-center position-relative">
+  <textarea name="message" id="message" rows="1" class="form-control" placeholder="Type..."></textarea>
+
+  <button type="button" id="emoji-btn" class="emoji-btn" title="Insert Emoji">
+    <i class="fa-regular fa-face-smile"></i>
+  </button>
+
+  <div id="emoji-picker">
+    {% for emoji in "😀😃😄😁😆😅😂🤣😊😇🙂🙃😉😌😍🥰😘😗😙😚😋😜😝😛🤑" %}
+      <span>{{ emoji }}</span>
+    {% endfor %}
+  </div>
+
+  <label class="file-input-label mb-0" title="Attach File">
+    <i class="fa-solid fa-paperclip"></i>
+    <input type="file" name="file" id="file-input" hidden>
+  </label>
+
+  <span id="file-name" class="text-muted small"></span>
+  <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i></button>
+</form>

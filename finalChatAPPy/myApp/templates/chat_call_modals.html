@@ -1,0 +1,42 @@
+<!-- chat_call_modals.html -->
+
+<!-- Incoming Call Modal -->
+<div class="modal fade" id="incomingCallModal" tabindex="-1" aria-labelledby="incomingCallModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content text-center">
+      <div class="modal-header">
+        <h5 class="modal-title">Incoming Call</h5>
+        <audio id="notifyPing" src="{{ url_for('static', filename='audio/ping.mp3') }}" preload="auto"></audio>
+      </div>
+      <div class="modal-body">
+        <p>{{ chat_with }} is calling...</p>
+        <div class="d-flex justify-content-center gap-3">
+          <button class="btn btn-success" id="acceptCall">Accept</button>
+          <button class="btn btn-danger" id="rejectCall">Reject</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Active Call Modal -->
+<div class="modal fade" id="callModal" tabindex="-1" aria-labelledby="callModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Call with {{ chat_with }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body d-flex justify-content-center">
+        <video id="remoteVideo" autoplay playsinline class="me-3" style="max-width: 45%; border-radius: 10px;"></video>
+        <video id="localVideo" autoplay playsinline muted style="max-width: 45%; border-radius: 10px;"></video>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger" id="endCall">End Call</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ringtone Audio -->
+<audio id="ringtone" src="{{ url_for('static', filename='audio/dial.mp3.wav') }}" preload="auto"></audio>

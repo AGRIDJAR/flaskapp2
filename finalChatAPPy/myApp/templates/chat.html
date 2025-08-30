@@ -1,0 +1,559 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Chat with {{ chat_with }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6f9; padding: 20px; font-family: Arial, sans-serif; }
+    .chat-container {
+      max-width: 800px; margin: auto; background: white; padding: 20px;
+      border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    .message-wrapper { display: flex; align-items: flex-start; margin-bottom: 15px; }
+    .message-wrapper.sent { justify-content: flex-end; }
+    .message-wrapper.received { justify-content: flex-start; }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      object-fit: cover; flex-shrink: 0;
+    }
+    .message {
+      position: relative; max-width: 75%; padding: 10px 15px;
+      border-radius: 20px; font-size: 16px; word-wrap: break-word;
+      background-color: #e0e0e0;
+    }
+    .sent .message { background-color: #d1ffd6; text-align: left; }
+    .sender-info {
+      font-weight: bold; font-size: 0.9em;
+      margin-bottom: 5px; display: flex; justify-content: space-between;
+    }
+    .timestamp { font-size: 0.75em; color: #666; margin-left: 10px; }
+    .text-content { white-space: pre-wrap; line-height: 1.4; }
+    .checkbox { display: none; position: absolute; top: 5px; left: -25px; }
+    .show-checkboxes .checkbox { display: inline-block; }
+    .emoji-btn { background: none; border: none; font-size: 20px; color: #0d6efd; position: relative; }
+    .file-input-label { cursor: pointer; font-size: 18px; color: #0d6efd; }
+    #emoji-picker {
+      position: absolute; bottom: 45px; right: 50px;
+      background: white; border: 1px solid #ddd; border-radius: 8px; padding: 10px;
+      width: 250px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); display: none;
+      z-index: 1000; user-select: none; max-height: 200px; overflow-y: auto;
+    }
+    #emoji-picker span {
+      cursor: pointer; font-size: 20px; padding: 5px; margin: 2px;
+      display: inline-block; transition: background-color 0.2s; border-radius: 5px;
+    }
+    #emoji-picker span:hover { background-color: #e0e0e0; }
+    .message-wrapper img, .message-wrapper video {
+      margin-top: 6px; border-radius: 10px;
+      max-width: 100%; height: auto;
+    }
+  </style>
+</head>
+<body>
+
+</head>
+<body>
+
+<div class="chat-container">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <a href="{{ url_for('inbox') }}" class="btn btn-sm btn-secondary"><i class="fas fa-arrow-left"></i> Inbox</a>
+    <div>
+      <button id="startCall" class="btn btn-outline-success btn-sm me-2"><i class="fas fa-phone"></i></button>
+      <button id="startVideo" class="btn btn-outline-primary btn-sm"><i class="fas fa-video"></i></button>
+    </div>
+  </div>
+
+  <!-- Chat Messages -->
+  <div id="message-container">
+    {% for msg in conversation %}
+      <div class="message-wrapper {% if msg[1] == current_user %}sent{% else %}received{% endif %}">
+        {% if msg[1] != current_user %}
+          <img src="{{ url_for('static', filename='uploads/' + (msg[6] or 'default_profile.png')) }}" class="avatar me-2">
+        {% endif %}
+
+        <div class="message {% if msg[1] == current_user %}sent{% else %}received{% endif %}" data-id="{{ msg[0] }}">
+          {% if msg[1] == current_user %}
+            <input type="checkbox" class="checkbox form-check-input" name="message_ids" value="{{ msg[0] }}">
+          {% endif %}
+          <div class="sender-info">
+            <span>{{ msg[1] }}</span>
+            <span class="timestamp">{{ msg[4].strftime('%Y-%m-%d %H:%M') }}</span>
+          </div>
+          {% if msg[3] %}
+            <div class="text-content">{{ msg[3]|e }}</div>
+          {% endif %}
+          {% if msg[5] %}
+            <div class="mt-2">
+              {% set ext = msg[5].rsplit('.', 1)[-1].lower() %}
+              {% if ext in ['jpg', 'jpeg', 'png', 'gif', 'webp'] %}
+                <img src="{{ url_for('static', filename='uploads/' + msg[5]) }}" alt="image" style="max-width: 200px;">
+              {% elif ext in ['mp4', 'webm', 'ogg'] %}
+                <video controls style="max-width: 250px;">
+                  <source src="{{ url_for('static', filename='uploads/' + msg[5]) }}">
+                </video>
+              {% else %}
+                <a href="{{ url_for('static', filename='uploads/' + msg[5]) }}" download>📎 {{ msg[5] }}</a>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+
+        {% if msg[1] == current_user %}
+          <img src="{{ url_for('static', filename='uploads/' + (msg[6] or 'default_profile.png')) }}" class="avatar ms-2">
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+<!-- Add this inside the .chat-container, just ABOVE the messages -->
+<!-- Options Dropdown (Three Dots Menu) -->
+<div class="dropdown mb-2">
+  <button class="btn btn-sm btn-light border" type="button" id="chatOptionsDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+    <i class="fas fa-ellipsis-v"></i>
+  </button>
+  <ul class="dropdown-menu" aria-labelledby="chatOptionsDropdown">
+    <li><a class="dropdown-item" href="#" id="toggle-actions-btn"><i class="fas fa-check-square me-2"></i>Select Messages</a></li>
+    <li><a class="dropdown-item text-danger" href="#" onclick="deleteSelectedMessages()"><i class="fas fa-trash-alt me-2"></i>Delete Selected</a></li>
+    <li>
+      <a class="dropdown-item">
+        <input type="checkbox" id="select-all" class="form-check-input me-2"> Select All
+      </a>
+    </li>
+  </ul>
+</div>
+
+
+<!-- SELECT/DELETE Modal -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title" id="confirmDeleteModalLabel">Confirm Delete</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        Are you sure you want to delete the selected messages?
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" onclick="confirmDelete()">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  <!-- Message Form -->
+  <form method="POST" action="{{ url_for('chat', username=chat_with) }}" enctype="multipart/form-data" class="mt-3 d-flex gap-2 align-items-center position-relative">
+    <textarea name="message" id="message" rows="1" class="form-control" placeholder="Type..."></textarea>
+    <button type="button" id="emoji-btn" class="emoji-btn" title="Insert Emoji"><i class="fa-regular fa-face-smile"></i></button>
+    <div id="emoji-picker">
+      {% for emoji in "😀😃😄😁😆😅😂🤣😊😇🙂🙃😉😌😍🥰😘😗😙😚😋😜😝😛🤑" %}
+        <span>{{ emoji }}</span>
+      {% endfor %}
+    </div>
+    <label class="file-input-label mb-0" title="Attach File">
+      <i class="fa-solid fa-paperclip"></i>
+      <input type="file" name="file" id="file-input" hidden>
+    </label>
+    <span id="file-name" class="text-muted small"></span>
+    <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i></button>
+  </form>
+</div>
+
+
+<!-- Incoming Call Modal -->
+<!-- Incoming Call Modal -->
+<div class="modal fade" id="incomingCallModal" tabindex="-1" aria-labelledby="incomingCallModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content text-center">
+      <div class="modal-header">
+        <h5 class="modal-title" id="incomingCallModalLabel">Incoming Call</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p id="caller-name">Someone is calling you...</p>
+        <div class="d-flex justify-content-center gap-3">
+  <button class="btn btn-success d-none" id="acceptCall">Accept</button>
+  <button class="btn btn-danger d-none" id="rejectCall">Reject</button>
+</div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+        <!-- Add a short ping sound -->
+
+<audio id="notifyPing" src="{{ url_for('static', filename='audio/ringtone.mp3.wav') }}" preload="auto"></audio>
+<audio id="ringtone" src="{{ url_for('static', filename='audio/dial.mp3.wav') }}" preload="auto" loop></audio>
+
+      </div>
+      <div class="modal-body">
+        <!-- <p>{{ chat_with }} is calling...</p> -->
+        <!-- <div class="d-flex justify-content-center gap-3">
+          <button class="btn btn-success" id="acceptCall">Accept</button>
+          <button class="btn btn-danger" id="rejectCall">Reject</button>
+        </div> -->
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+
+<!-- Call Modal -->
+<div class="modal fade" id="callModal" tabindex="-1" aria-labelledby="callModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Call with {{ chat_with }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body d-flex justify-content-center">
+        <video id="remoteVideo" autoplay playsinline class="me-3" style="max-width: 45%; border-radius: 10px;"></video>
+        <video id="localVideo" autoplay playsinline muted style="max-width: 45%; border-radius: 10px;"></video>
+      </div>
+      <div class="modal-footer d-flex justify-content-between align-items-center">
+  <div>
+    <span id="call-timer" class="text-muted small">00:00</span>
+  </div>
+  <div>
+    <button class="btn btn-warning btn-sm me-2" id="toggleMic"><i class="fas fa-microphone"></i></button>
+    <button class="btn btn-info btn-sm me-2" id="toggleCam"><i class="fas fa-video"></i></button>
+    <button class="btn btn-danger btn-sm" id="endCall">End Call</button>
+  </div>
+</div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Audio for ringtone -->
+<audio id="ringtone" src="{{ url_for('static', filename='audio/dial.mp3.wav') }}" preload="auto"></audio>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/simple-peer/9.11.0/simplepeer.min.js"></script>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<!-- <button onclick="document.getElementById('ringtone').play()">Test Ringtone</button> -->
+
+<script>
+
+
+const socket = io({
+  query: { username: "{{ current_user }}" }
+});
+
+const localVideo = document.getElementById("localVideo");
+const remoteVideo = document.getElementById("remoteVideo");
+const callModal = new bootstrap.Modal(document.getElementById("callModal"));
+const incomingModal = new bootstrap.Modal(document.getElementById("incomingCallModal"));
+
+const ringtone = new Audio("{{ url_for('static', filename='audio/dial.mp3.wav') }}");
+ringtone.loop = true;
+ringtone.preload = "auto";
+ringtone.muted = true;
+
+document.body.addEventListener('click', () => {
+  ringtone.muted = false;
+}, { once: true });
+
+let incomingOffer = null;
+let callerId = null;
+let localStream = null;
+let peerConnection = null;
+
+const config = {
+  iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+};
+
+// Call Timer Logic
+let callStartTime;
+let callTimerInterval;
+
+function startTimer() {
+  callStartTime = new Date();
+  callTimerInterval = setInterval(() => {
+    const now = new Date();
+    const diff = Math.floor((now - callStartTime) / 1000);
+    const minutes = String(Math.floor(diff / 60)).padStart(2, '0');
+    const seconds = String(diff % 60).padStart(2, '0');
+    document.getElementById("call-timer").textContent = `${minutes}:${seconds}`;
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(callTimerInterval);
+  document.getElementById("call-timer").textContent = "00:00";
+}
+
+// Incoming Offer
+socket.on("offer", ({ from, offer }) => {
+  incomingOffer = offer;
+  callerId = from;
+
+  ringtone.currentTime = 0;
+  ringtone.play().catch(err => console.warn("Ringtone play error:", err));
+
+  // Show accept/reject buttons
+  document.getElementById("acceptCall").classList.remove("d-none");
+  document.getElementById("rejectCall").classList.remove("d-none");
+
+  incomingModal.hide();
+
+
+    startTimer();
+  });
+
+
+// Reject Call
+document.getElementById("rejectCall").addEventListener("click", () => {
+  incomingModal.hide();
+  ringtone.pause();
+  ringtone.currentTime = 0;
+
+  socket.emit("end_call", { to: callerId });
+  incomingOffer = null;
+  callerId = null;
+});
+
+// Start Call (Voice or Video)
+function startCall(video = false) {
+  navigator.mediaDevices.getUserMedia({ audio: true, video }).then(stream => {
+    localStream = stream;
+    localVideo.srcObject = stream;
+
+    peerConnection = new RTCPeerConnection(config);
+    stream.getTracks().forEach(track => peerConnection.addTrack(track, stream));
+
+    peerConnection.ontrack = event => {
+      remoteVideo.srcObject = event.streams[0];
+    };
+
+    peerConnection.onicecandidate = event => {
+      if (event.candidate) {
+        socket.emit("ice_candidate", {
+          to: "{{ chat_with }}",
+          candidate: event.candidate
+        });
+      }
+    };
+
+    peerConnection.createOffer().then(offer => {
+      peerConnection.setLocalDescription(offer);
+      socket.emit("offer", {
+        to: "{{ chat_with }}",
+        offer: offer
+      });
+    });
+
+    callModal.show();
+    startTimer();
+  });
+}
+
+document.getElementById("startCall").addEventListener("click", () => {
+  ringtone.play().catch(() => {});
+  startCall(false);
+});
+
+document.getElementById("startVideo").addEventListener("click", () => {
+  ringtone.play().catch(() => {});
+  startCall(true);
+});
+
+document.getElementById("endCall").addEventListener("click", () => {
+  endCall();
+  socket.emit("end_call", { to: "{{ chat_with }}" });
+});
+
+function endCall() {
+  if (peerConnection) peerConnection.close();
+  if (localStream) localStream.getTracks().forEach(t => t.stop());
+  peerConnection = null;
+  localStream = null;
+  ringtone.pause();
+  ringtone.currentTime = 0;
+  callModal.hide();
+  stopTimer();
+}
+
+// Handle ICE and answer
+socket.on("answer", ({ answer }) => {
+  peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+});
+
+socket.on("ice_candidate", ({ candidate }) => {
+  peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+});
+
+socket.on("end_call", () => {
+  endCall();
+});
+
+// Mute/Unmute Mic
+document.getElementById("toggleMic").addEventListener("click", () => {
+  if (!localStream) return;
+  const audioTrack = localStream.getAudioTracks()[0];
+  audioTrack.enabled = !audioTrack.enabled;
+  document.getElementById("toggleMic").innerHTML = audioTrack.enabled
+    ? '<i class="fas fa-microphone"></i>'
+    : '<i class="fas fa-microphone-slash text-danger"></i>';
+});
+
+// Toggle Camera
+document.getElementById("toggleCam").addEventListener("click", () => {
+  if (!localStream) return;
+  const videoTrack = localStream.getVideoTracks()[0];
+  videoTrack.enabled = !videoTrack.enabled;
+  document.getElementById("toggleCam").innerHTML = videoTrack.enabled
+    ? '<i class="fas fa-video"></i>'
+    : '<i class="fas fa-video-slash text-danger"></i>';
+});
+
+
+// ========== EXISTING UI FEATURES ==========
+
+// Emoji Picker
+const emojiBtn = document.getElementById('emoji-btn');
+const emojiPicker = document.getElementById('emoji-picker');
+const messageInput = document.getElementById('message');
+const fileInput = document.getElementById('file-input');
+const fileNameSpan = document.getElementById('file-name');
+
+
+socket.on("offer", ({ from, offer }) => {
+  incomingOffer = offer;
+  callerId = from;
+  ringtone.loop = true;
+  ringtone.currentTime = 0;
+  ringtone.play();
+  const incomingModal = new bootstrap.Modal(document.getElementById("incomingCallModal"));
+  incomingModal.show();
+});
+
+document.getElementById("acceptCall").addEventListener("click", () => {
+  incomingModal.hide();
+  ringtone.pause();
+  ringtone.currentTime = 0;
+  alert("Call accepted (start call logic here).");
+});
+
+document.getElementById("rejectCall").addEventListener("click", () => {
+  incomingModal.hide();
+  ringtone.pause();
+  ringtone.currentTime = 0;
+  alert("Call rejected.");
+});
+
+emojiBtn.addEventListener('click', () => {
+  emojiPicker.style.display = emojiPicker.style.display === 'block' ? 'none' : 'block';
+});
+
+emojiPicker.querySelectorAll('span').forEach(emoji => {
+  emoji.addEventListener('click', () => {
+    const emojiChar = emoji.textContent;
+    const start = messageInput.selectionStart;
+    const end = messageInput.selectionEnd;
+    messageInput.value = messageInput.value.substring(0, start) + emojiChar + messageInput.value.substring(end);
+    messageInput.selectionStart = messageInput.selectionEnd = start + emojiChar.length;
+    messageInput.focus();
+    emojiPicker.style.display = 'none';
+  });
+});
+
+// Show file name
+fileInput.addEventListener('change', () => {
+  fileNameSpan.textContent = fileInput.files.length ? fileInput.files[0].name : '';
+});
+
+// Toggle checkboxes
+document.getElementById('toggle-actions-btn')?.addEventListener('click', () => {
+  document.querySelectorAll('.message').forEach(msg => {
+    msg.classList.toggle('show-checkboxes');
+  });
+});
+
+// Select all checkboxes
+document.addEventListener('DOMContentLoaded', () => {
+  const selectAllCheckbox = document.getElementById('select-all');
+  if (selectAllCheckbox) {
+    selectAllCheckbox.addEventListener('change', function () {
+      document.querySelectorAll('input[name="message_ids"]').forEach(cb => {
+        cb.checked = this.checked;
+      });
+    });
+  }
+});
+
+// Delete confirmation
+function deleteSelectedMessages() {
+  const selected = document.querySelectorAll('input[name="message_ids"]:checked');
+  if (selected.length === 0) return alert("No messages selected.");
+  const modal = new bootstrap.Modal(document.getElementById('confirmDeleteModal'));
+  modal.show();
+}
+
+function confirmDelete() {
+  const selectedIds = [...document.querySelectorAll('input[name="message_ids"]:checked')].map(cb => cb.value);
+  fetch("{{ url_for('delete_selected_messages') }}", {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message_ids: selectedIds })
+  })
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        selectedIds.forEach(id => {
+          const div = document.querySelector(`.message[data-id="${id}"]`);
+          if (div) div.remove();
+        });
+        document.getElementById('select-all').checked = false;
+        bootstrap.Modal.getInstance(document.getElementById('confirmDeleteModal')).hide();
+      } else {
+        alert('Failed to delete messages.');
+      }
+    }).catch(err => {
+      alert('Error deleting messages.');
+      console.error(err);
+    });
+}
+
+// Auto-scroll to bottom
+window.addEventListener('load', () => {
+  const container = document.getElementById('message-container');
+  if (container) {
+    container.scrollTop = container.scrollHeight;
+  }
+});
+
+const form = document.querySelector('form');
+form?.addEventListener('submit', () => {
+  const container = document.getElementById('message-container');
+  if (container) {
+    setTimeout(() => {
+      container.scrollTop = container.scrollHeight;
+    }, 100);
+  }
+});
+
+
+
+
+</script>
+
+
+
+</body>
+</html>

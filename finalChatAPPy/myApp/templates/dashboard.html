@@ -1,0 +1,450 @@
+<!-- 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    body {
+      padding-top: 70px;
+    }
+    main {
+      flex: 1;
+    }
+
+    .inbox{
+      color: #f7f6f6;
+      text-decoration: none;
+    }
+    footer {
+      background-color: #91a5b9;
+      padding: 1rem 0;
+      text-align: center;
+    }
+    .media-card img,
+    .media-card video {
+      max-height: 200px;
+      object-fit: cover;
+    }
+    .nav-link {
+      color: rgb(168, 178, 179);
+    }
+    .nav-link:hover {
+      color: rgb(251, 253, 253);
+    }
+    .profile-pic-navbar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid rgb(250, 244, 244);
+    }
+    .card {
+      height: 100%;
+    }
+    .comment-dropdown-menu {
+      display: none;
+      background: #f9f9f9;
+      padding: 10px;
+      border-radius: 5px;
+      max-height: 200px;
+      overflow-y: auto;
+      margin-top: 10px;
+    }
+    .comment-dropdown.show .comment-dropdown-menu {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary fixed-top shadow">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="{{ url_for('dashboard') }}">Media</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse justify-content-between" id="navbarNav">
+      <ul class="navbar-nav align-items-center">
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('dashboard') }}">Dashboard</a>
+        </li>
+         <li class="nav-item">
+    <a class="nav-link" href="{{ url_for('inbox') }}">
+        <i class="fa-solid fa-paper-plane"></i> Inbox
+    </a>
+</li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('upload_media') }}">Upload Media</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('search_users') }}">SearchPage</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('logout') }}">Logout</a>
+        </li>
+      </ul>
+      <form method="POST" action="{{ url_for('upload_profile_pic') }}" enctype="multipart/form-data" id="profilePicForm" class="d-flex align-items-center gap-2">
+        <div class="profile-pic-wrapper">
+          <label for="profilePicInput" style="margin: 0; cursor: pointer;">
+           <img src="{ { url_for('static', filename=profile_pic) }}" alt="Profile Picture" class="profile-pic-navbar">
+          </label>
+          <input type="file" name="profile_pic" id="profilePicInput" accept="image/*" style="display: none;" onchange="document.getElementById('profilePicForm').submit();">
+        </div>
+        <span class="text-white small">{{ username }}</span>
+        <a class="nav-link" href="{{ url_for('logout') }}">Logout</a>
+      </form>
+     
+    </div>
+  </div>
+</nav>
+<main class="container mt-4">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Welcome, {{ username }}</h2>
+    <a href="{{ url_for('upload_media_form') }}" class="btn btn-primary">Upload Media</a>
+  </div>
+
+  <div class="row">
+    {% for media in media_files %}
+      <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card h-100">
+          {% if media[3] == 'image' %}
+            <img src="{{ url_for('static', filename='uploads/' + media[1]) }}" class="card-img-top" alt="Media">
+          {% elif media[3] == 'video' %}
+            <video controls class="card-img-top">
+              <source src="{{ url_for('static', filename='uploads/' + media[1]) }}" type="video/mp4">
+              Your browser does not support the video tag.
+            </video>
+          {% endif %}
+          <div class="card-body d-flex flex-column">
+            <p class="card-text">{{ media[2] or 'No description' }}</p>
+            <p class="text-muted"><small>Uploaded: {{ media[4] }}</small></p>
+
+            <form action="{{ url_for('edit_media', media_id=media[0]) }}" method="POST" class="mb-2">
+              <input type="text" name="new_description" class="form-control mb-2" placeholder="Edit description" required>
+              <button type="submit" class="btn btn-sm btn-primary">Update</button>
+            </form>
+            <form action="{{ url_for('delete_media', media_id=media[0]) }}" method="POST" onsubmit="return confirm('Are you sure?');">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+
+            <button class="btn btn-outline-primary btn-sm like-button mt-2" data-filename="{{ media.filename }}">
+              <i class="fa fa-thumbs-up"></i> Like ({{ media.like_count }})
+            </button>
+
+            <div class="comment-dropdown mt-3" id="dropdown-{{ media.filename|replace('.', '_') }}">
+              <button class="btn btn-sm btn-outline-secondary toggle-comments" data-filename="{{ media.filename }}">
+                <i class="fas fa-comments"></i> View Comments ({{ media.comments|length }})
+              </button>
+              <div class="comment-dropdown-menu" id="dropdown-comments-{{ media.filename|replace('.', '_') }}">
+                {% if media.comments %}
+                  {% for comment in media.comments %}
+                    <p><strong>{{ comment[0] }}</strong>: {{ comment[1] }}</p>
+                  {% endfor %}
+                {% else %}
+                  <p class="text-muted">No comments yet.</p>
+                {% endif %}
+              </div>
+              <form class="comment-form mt-2" data-filename="{{ media.filename|replace('.', '_') }}">
+                <input type="text" name="comment" class="form-control form-control-sm mb-1" placeholder="Add a comment" required>
+                <button type="submit" class="btn btn-outline-secondary btn-sm">Comment</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</main>
+<footer class="bg-dark text-white py-3">
+  <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center">
+    <small>&copy; {{ current_year }} MyApp. All rights reserved.</small>
+    <div class="social-icons mt-2 mt-md-0">
+      <a href="#" class="text-white me-3"><i class="fab fa-facebook-f"></i></a>
+      <a href="#" class="text-white me-3"><i class="fab fa-twitter"></i></a>
+      <a href="#" class="text-white"><i class="fab fa-instagram"></i></a>
+    </div>
+  </div>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+$(document).ready(function () {
+  $('.like-button').click(function () {
+    let filename = $(this).data('filename');
+    $.post('/like_media', { filename: filename }, function (response) {
+      alert(response.message);
+    });
+  });
+
+  $('.toggle-comments').click(function () {
+    const filename = $(this).data('filename').replace(/\./g, '_');
+    $('#dropdown-' + filename).toggleClass('show');
+  });
+
+  $('.comment-form').submit(function (e) {
+    e.preventDefault();
+    let form = $(this);
+    let filename = form.data('filename').replace(/\./g, '_');
+    let commentText = form.find('input[name="comment"]').val();
+    let commentBox = $('#dropdown-comments-' + filename);
+    $.post('/comment_media', { filename: form.data('filename'), comment: commentText }, function (response) {
+      if (response.success) {
+        commentBox.append('<p><strong>You</strong>: ' + commentText + '</p>');
+        form.find('input[name="comment"]').val('');
+      } else {
+        alert('Failed to add comment.');
+      }
+    });
+  });
+});
+</script>
+</body>
+</html> -->
+
+
+{% set profile_pic = profile_pic if profile_pic is defined else 'default_profile.png' %}
+{% set username = username if username is defined else 'Guest' %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    
+    
+    body {
+      padding-top: 70px;
+    }
+    main {
+      flex: 1;
+    }
+    footer {
+      background-color: #d0d7df;
+      padding: 1rem 0;
+      text-align: center;
+    }
+    .media-card img,
+    .media-card video {
+      max-height: 200px;
+      object-fit: cover;
+    }
+    .nav-link {
+      color: rgb(4, 4, 34);
+    }
+    .nav-link:hover {
+      color: rgb(251, 253, 253);
+    }
+    .profile-pic-navbar {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid rgb(250, 244, 244);
+    }
+    .card {
+      height: 100%;
+    }
+    .comment-dropdown-menu {
+      display: none;
+      background: #f9f9f9;
+      padding: 10px;
+      border-radius: 5px;
+      max-height: 200px;
+      overflow-y: auto;
+      margin-top: 10px;
+    }
+    .comment-dropdown.show .comment-dropdown-menu {
+      display: block;
+    }
+    .notification-dropdown {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .logo-circle {
+  width: 50px;
+  height: 50px;
+  background-color: #360341;
+  border-radius: 50%;
+  color: rgb(27, 157, 161);
+  border-color: color-mix(in hsl shorter hue, color percentage, color percentage);
+   border: 2px solid rgb(250, 244, 244);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary fixed-top shadow">
+  <div class="container">
+    <a class="navbar-brand fw-bold logo-circle" href="{{ url_for('dashboard') }}">
+  LoGo
+</a>
+
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse justify-content-between" id="navbarNav">
+      <ul class="navbar-nav align-items-center">
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('dashboard') }}">Dashboard</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('upload_media') }}">Upload Media</a>
+        </li>
+        <li class="nav-item">
+          <form class="d-flex" method="GET" action="{{ url_for('search_users') }}">
+            <input class="form-control form-control-sm me-2" type="search" name="q" placeholder="Search Users" aria-label="Search">
+            <button class="btn btn-outline-light btn-sm" type="submit">Search</button>
+          </form>
+        </li>
+        <li class="nav-item dropdown">
+  <a class="nav-link position-relative dropdown-toggle" href="#" id="notificationDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    <i class="fas fa-bell"></i>
+    {% if notification_count > 0 %}
+      <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+        {{ notification_count }}
+        <span class="visually-hidden">unread notifications</span>
+      </span>
+    {% endif %}
+  </a>
+  <ul class="dropdown-menu dropdown-menu-end notification-dropdown" aria-labelledby="notificationDropdown">
+    {% for note in notifications %}
+      <li>
+        <a class="dropdown-item" href="{{ note[3] }}">
+          <strong>{{ note[1] }}</strong>: {{ note[2] }}<br>
+          <small class="text-muted">{{ note[5].strftime('%Y-%m-%d %H:%M') }}</small>
+        </a>
+      </li>
+    {% else %}
+      <li><span class="dropdown-item text-muted">No notifications</span></li>
+    {% endfor %}
+  </ul>
+</li>
+
+
+      <ul class="navbar-nav align-items-center">
+        <li class="nav-item dropdown">
+
+          
+          <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <!-- <img src="{{ url_for('static', filename='uploads/' + profile_pic) }}" alt="Profile" class="profile-pic-navbar"> -->
+             <img src="{{ url_for('static', filename=profile_pic) }}" alt="Profile" class="profile-pic-navbar">
+
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
+            <li><a class="dropdown-item" href="{{ url_for('public_profile', username=username) }}">View Profile</a></li>
+            <li>
+              <form method="POST" action="{{ url_for('upload_profile_pic') }}" enctype="multipart/form-data" id="profilePicForm">
+                <input type="file" name="profile_pic" id="profilePicInput" accept="image/*" style="display: none;" onchange="document.getElementById('profilePicForm').submit();">
+                <label for="profilePicInput" class="dropdown-item" style="cursor: pointer;">Change Picture</label>
+              </form>
+            </li>
+          </ul>
+        </li>
+        <li class="nav-item">
+          <span class="text-white small ms-2">{{ username }}</span>
+           <li class="nav-item">
+    <a class="nav-link" href="{{ url_for('inbox') }}">
+      
+        <i class="fa-solid fa-paper-plane"></i> Inbox
+    </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('logout') }}">Logout</a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+<main class="container mt-4">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Welcome, {{ username }}</h2>
+    <a href="{{ url_for('upload_media_form') }}" class="btn btn-primary">Upload Media</a>
+  </div>
+  <div class="row">
+    {% for media in media_files %}
+      <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card h-100">
+          {% if media[3] == 'image' %}
+            <img src="{{ url_for('static', filename='uploads/' + media[1]) }}" class="card-img-top" alt="Media">
+          {% elif media[3] == 'video' %}
+            <video controls class="card-img-top">
+              <source src="{{ url_for('static', filename='uploads/' + media[1]) }}" type="video/mp4">
+              Your browser does not support the video tag.
+            </video>
+          {% endif %}
+          <div class="card-body d-flex flex-column">
+            <p class="card-text">{{ media[2] or 'No description' }}</p>
+            <p class="text-muted"><small>Uploaded: {{ media[4] }}</small></p>
+            <form action="{{ url_for('edit_media', media_id=media[0]) }}" method="POST" class="mb-2">
+              <input type="text" name="new_description" class="form-control mb-2" placeholder="Edit description" required>
+              <button type="submit" class="btn btn-sm btn-primary">Update</button>
+            </form>
+            <form action="{{ url_for('delete_media', media_id=media[0]) }}" method="POST" onsubmit="return confirm('Are you sure?');">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+
+
+
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</main>
+<footer class="bg-dark text-white py-3">
+  <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center">
+    <small>&copy; {{ current_year }} MyApp. All rights reserved.</small>
+    <div class="social-icons mt-2 mt-md-0">
+      <a href="#" class="text-white me-3"><i class="fab fa-facebook-f"></i></a>
+      <a href="#" class="text-white me-3"><i class="fab fa-twitter"></i></a>
+      <a href="#" class="text-white"><i class="fab fa-instagram"></i></a>
+    </div>
+  </div>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+
+</body>
+</html>
